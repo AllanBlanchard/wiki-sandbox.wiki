@@ -2,7 +2,11 @@ This page sums up the verification effort applied to the list module of Contiki-
 
 - NFM 2018: Blanchard, Kosmatov, Loulergue. "Ghosts for Lists: A Critical Module of Contiki Verified in Frama-C"
 - TAP 2018: Loulergue, Blanchard, Kosmatov. "Ghosts for Lists: from Axiomatic to Executable Specifications"
-- SAC 2019: Blanchard, Kosmatoc, Loulergue. "Logic against Ghosts: Comparison of Two Proof Approaches for a List Module"
+- SAC 2019: Blanchard, Kosmatov, Loulergue. "Logic against Ghosts: Comparison of Two Proof Approaches for a List Module"
+
+# The VESSEDIA project
+
+The expansion of devices connected to the Internet raises many security risks. One promising way to tackle this challenge is to use formal methods, which is one of the goals of the EU H2020 VESSEDIA project. While the project fund the enhancing of the existing formal methods tools, it also proposes to demonstrate their usability on real-world use-cases. One of them in the Contiki Operating system.
 
 # Brief description of the list module and the difficulties to prove such a module
 
@@ -158,9 +162,164 @@ This lemma is proved using the [Coq Proof Assistant](https://coq.inria.fr/), and
 
 ## Example of verified client code
 
+We also verified some client functions to evaluate the usability of the specification provided of the list API. The next examples illustrate what it would look like with the support of ghost parameters. We hide the definition of the different separation properties in a user defined predicate.
+
+```cpp
+/*@
+  requires \valid(list) && \valid( array + (0 .. MAX_SIZE - 1) );
+  requires separated_list(list, array, 0, 0);
+
+  requires \valid(l1) && \separated(l1, list);
+  requires \separated(l1, array + (0 .. MAX_SIZE-1));
+  requires \valid(l2) && \separated(l2, list);
+  requires \separated(l2, array + (0 .. MAX_SIZE-1));
+  requires \valid(l3) && \separated(l3, list);
+  requires \separated(l3, array + (0 .. MAX_SIZE-1));
+  
+  requires \separated(l1, l2, l3);
+
+  ensures separated_list(list, array, 0, 2);
+  ensures cells_separation(array, 0, 2);
+  ensures linked_n(*list, array, 0, 2, NULL);
+  ensures array[0] == l1;
+  ensures array[1] == l3;
+*/
+void push_add_add_remove(list_t list, struct list *l1, struct list* l2, struct list *l3)
+                         /*@ ghost(struct list** array) */
+{
+  list_init(list) /*@ ghost(array) */;
+
+  //@ ghost int pos_l1 = array_find(l1, array, 0, 0);
+  //@ assert pos_l1 == 0 ;
+
+  list_push(list, l1) /*@ ghost(array, 0, 0, pos_l1) */;
+
+  //@ ghost int pos_l2 = array_find(l2, array, 0, 1);
+  //@ assert pos_l2 == 1 ;
+
+  list_add(list, l2) /*@ ghost(array, 0, 1, pos_l2) */;
+
+  //@ ghost int pos_l3 = array_find(l3, array, 0, 2);
+  //@ assert pos_l3 == 2 ;
+
+  list_add(list, l3) /*@ ghost(array, 0, 2, pos_l3) */;
+
+  //@ ghost pos_l2 = array_find(l2, array, 0, 3);
+  //@ assert pos_l2 == 1 ;
+
+  list_remove(list, l2) /*@ ghost(array, 0, 3, pos_l2) */;
+}
+```
+
+Note that here, we use the function `array_find` that finds the position of an element in the list (represented by the array). Knowing (at least abstractly) this value is necessary to determine how the list is changed when we remove or add an element (since adding an element first tries to remove it).
+
 ## Results of the verification
 
+### Proofs
+
+In this work, the `list_insert` function has not been verified, however it allowed to identify a bug (as we detail later). In total, for about 176 lines of C code in the module (excluding macros), we wrote 46 lines for ghost functions, and about 1400 lines of annotations, including about 500 lines for contracts and 240 lines for logic definitions and lemmas. For this annotated version of the module, the verification using Frama-C/WP generates
+798 goals.  This number includes 108 goals for the verification of absence of runtime errors that are often responsible for security vulnerabilities and have also been carefully checked by Frama-C/WP. It also includes 24 auxiliary lemmas (that is, in total only about 3.3\% of properties). The 24 lemmas are proved using Coq v.8.6.1. Out of the 774 remaining goals, almost all are automatically discharged by SMT solvers, except for 4 goals that are proved interactively. In this work, we used Frama-C v.16 Sulfur and the solvers Alt-Ergo v.1.30 (with direct translation from WP and via Why3), as well as Z3 v.4.5 and CVC3 v.2.4.1 (via Why3).
+
+### Bug in `list_insert`
+
+We found a (now fixed) bug in the `list_insert` function. Basically, it was due to inconsistency in the behavior of the function. While inserting at the beginning of the list calls the `list_push` function (thus removing the element before inserting it), the behavior "insert after specified cell" does not removes the element before insertion. 
+
+The details can be found through this link: [Issue 254](https://github.com/contiki-ng/contiki-ng/issues/254).
+
+### Modification to the source code
+
+We slightly modified some functions for the purpose of verification. The source code verified for the functions:
+
+- `list_remove`
+- `list_add`
+
+is the following:
+
+```c
+void
+list_remove( list_t list, void *item)
+{
+  if( *list == ((void*) 0) ){
+    return ;
+  }
+  if( *list == item ){
+    *list = (*list)->next ;
+    return ;
+  }
+
+  struct list *r = *list ;
+  while(r->next != item && r->next != ((void*) 0)){
+    r = r -> next ;
+  }
+  if( r->next == item ){
+    r->next = r->next->next ;
+  }
+}
+
+void
+list_add( list_t list, void *item)
+{
+  struct list *l;
+  list_remove(list, item);
+
+  ((struct list *)item)->next = NULL;
+
+  if(*list == NULL) {
+    *list = item ;
+  } else {
+    l = list_tail(list);
+    l->next = item ;
+  }
+}
+```
+
+A first analysis of the generated assembly code indicates that for the `list_remove` function, the code is longer for x86 but shorter for ARM. The `list_add` function is longer and requires one more jump. We did not make performance benchmarks on these functions.
+
+### Reproduce the verification
+
+To reproduce the verification, you need to install:
+
+- Frama-C Sulfur
+- CVC3 2.4.1
+- Z3 4.5
+- Alt-Ergo 1.30
+- Why 0.88.3
+- Coq 8.6.1
+
+Then, simply follow the instruction of the README in the archive. Note that it can take quite a lot of time.
+
 ## Executable specification
+
+While it is possible to formally verify client code thanks to this specification, it can be hard to achieve for non-experts, or simply not necessary for a particular use-case. Therefore, it is interesting to have the possibility to verify that the API is used correctly at runtime.
+
+The E-ACSL plugin of Frama-C allows to transform annotation written in the executable subset of ACSL into C code. For example an assertion:
+
+```c
+//@ assert b-1 != 0 ;
+int v = 100/(b-1);
+```
+
+could be transformed into:
+
+```c
+__e_acsl_assert(b-1 != 0, "assert b-1 != 0") ;
+int v = 100/(b-1);
+```
+
+However, since this instruction could also contain possible runtime-errors, E-ACSL goes further by adding the corresponding checks. Here, for example we would have:
+
+
+```c
+__e_acsl_assert(b > INT_MIN, "assert RTE: b > INT_MIN");
+__e_acsl_assert(b-1 != 0, "assert b-1 != 0") ;
+int v = 100/(b-1);
+```
+
+Of course, E-ACSL supports more advanced constructions (see details [here](https://frama-c.com/eacsl.html)). But not all the construction we use in the specification of the list module. So we slightly modified it and proposed an idea of extension to the E-ACSL plugin to enable the possibility to validate the use of the list API at runtime.
+
+In substance, we build recursive logic functions that are (proved) equivalent to the inductive and axiomatic definitions (which are not supported by E-ACSL) used in the formalization of the lists. While E-ACSL supports the generation of the C code of logic functions, it still does not support their call (that will appear in the future). The proof of concept we made requires the user to manually add these calls in the instrumented source code.
+
+The details can be found in the corresponding paper. The proof of concept can be reproduced with the source code available in this archive.
 
 # Formalization using ACSL logic lists
 
