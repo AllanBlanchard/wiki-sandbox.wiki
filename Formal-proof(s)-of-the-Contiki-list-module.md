@@ -49,9 +49,103 @@ While ghost function parameters are currently not supported by Frama-C, they wil
 void* list_pop(list_t list) /*@ ghost (struct list** array, int n) */ ;
 ```
 
-Then, we have to write a specification of what we expect of each function of the list module. This specification is also written in ACSL that allows us to give to each function a list of precondition that must be verified before we call the function and a list of postcondition that the function guarantees after its execution. 
+We rely on these ghost parameters to express the specification of the list module. This is done, again, using ACSL that allows us to give to each function a list of precondition that must be verified before we call the function and a list of postcondition that the function guarantees after its execution. As the specification of the list module relies on the notion of "equivalence" between the list and the array that models it, we need to expression this "equivalence". This is done thanks to an inductive predicate:
+
+```cpp
+/*@
+  inductive linked_n{L}(struct list *root, 
+                        struct list ** array, integer index, integer n, struct list *bound)
+  {
+    case linked_n_bound{L}:
+      \forall struct list ** array, *bound, integer index ;
+	0 <= index <= MAX_SIZE ==>
+	  linked_n(bound, array, index, 0, bound);
+        
+    case linked_n_cons{L}:
+      \forall struct list *root, ** array, *bound, integer index, n ;
+        0 < n ==> 0 <= index ==> 
+        0 <= index + n <= MAX_SIZE ==>
+	\valid(root) ==> root == array[index] ==>
+	linked_n(root->next, array, index + 1, n - 1, bound) ==>
+	  linked_n(root, array, index, n, bound);
+  }
+*/
+```
+
+This predicate states that a list segment of length `n` starting from `root` and ending at `bound` is equivalent to its companion `array` starting from a given `index`. We distinguish two cases, either this segment is empty (the list starts and ends with the same element) and has a size of 0 (case `linked_n_bound`), or it contains at least one element, and in this case, we first have to check some properties about the indexes (basically that they do not go out of the array) and, more important, that the `root` is a valid memory location, that this value can be found at the position `index` in the array, and that the remaining part of the segment is also linked to the array starting at the next index, in this case, the list is linked to its companion array.
 
 ## Example of specification
+
+The equivalence `linked_n` is the most important property we have to maintain during the verification. Now, we present an example of specification for the `list_pop` function, instrumented with the required ghost code.
+
+```cpp
+/*@
+  requires \valid(list);
+  requires ValidArray : \valid( array + (0 .. MAX_SIZE - 1) );
+  requires Linked : linked_n (*list, array, 0, n, NULL);
+
+  requires Separation:
+    \forall integer y, z; 0 <= y < n && 0 <= z < n && y != z ==> 
+        \separated(* (array+y), *(array+z));
+
+  ensures \result == \at(*list, Pre);
+
+  behavior empty :
+    assumes n == 0;
+
+    ensures linked_n (*list, array, 0, 0, NULL);
+    assigns \nothing;
+
+  behavior more:
+    assumes n >= 1;
+
+    ensures *list == \at((*list)->next, Pre);
+    ensures array_left_shifted{Pre, Post} (array, 0, n - 1);
+    ensures linked_n (*list, array, 0, n - 1, NULL);    
+    ensures Separation:
+      \forall integer y, z ; 0 <= y < n - 1 && 0 <= z < n - 1 && y != z ==> 
+          \separated(* (array+y), *(array+z));
+
+    ensures NoMoreHere:
+      \forall integer x ; 0 <= x < n-1 ==> \separated(array[x], \result);
+
+    assigns *list, array[0 .. n-2];
+        
+  complete behaviors;
+  disjoint behaviors;
+*/
+struct list * list_pop (list_t list) /*@ ghost(struct list ** array, int n) */ {
+  struct list *l = *list;
+  if(*list != NULL) {
+    //@ ghost array_pop(array, 0, n, *list, NULL);
+    //@ ghost Rest: ;
+    *list = ((struct list *)*list)->next;
+    //@ assert unchanged{Rest,Here}(array, index, index + n - 1);
+  }
+  return l;
+}
+```
+
+Let us give some details about the specification. 
+
+The different `requires` clauses lists the preconditions of the function. The list handler must be a valid memory location. Then, we require the array to be valid for a given maximum size. Here, we set the `MAX_SIZE` value to `INT_MAX`, which is not a problem since the array does not really exists in the program, it is only there for verification (however, we will give more details about this in the section about "Executable specification"). Then, we find our equivalence predicate that must be true before calling the function. Finally, we state that each cell of the list must be separated from all the others.
+
+Then we can find the ensures clause. One of them is always applicable, the `\result` of the function must be the value previously pointed by the list handler (so, either `NULL` or the first element of the list). Then we differentiate two cases: the list is empty, or not. If the list is empty, we just maintain the equivalence and assure that we do not modify the memory (`assigns \nothing`), all other properties trivially follow. If the list is not empty, we first state that the list handler now points to the old second element of the list, that all the element of the array have been shifted to the left (in order to maintain the equivalence), that the equivalence now holds for a size on `n-1` (we have removed an element), that the elements of the list are still separated from each other, and that the element that was in the beginning is not the list any more. Note that the function now assigns the list handler and the memory cells of the array.
+
+This assignment in the array is done through the ghost function call to `array_pop` that ensures that all the elements of the array are shifted to the beginning. This function of course also has its own specification.
+
+Finally, we detail a step of verification. In the previous code, you can note the presence of an assertion:
+
+```cpp
+//@ assert unchanged{Rest,Here}(array, index, index + n - 1);
+```
+
+This assertion is introduced to guide the automatic proof. Indeed, before this assertion, we have an instruction that assigns the memory, so it is common in this case that some properties cannot be directly verified any more. Here, the properties that we have learned after the call to the function `array_pop` (from its post-condition) could be invalidated by the write to the memory. This is for example the case of the equivalence between the array and the list starting from the second element (since we have removed the first one from the array).
+
+Verifying that it is still the case would require to reason by induction, which is hard for automatic provers. Here, we state a lemma that show that provided that we know the equivalence at a program point `K`, and that the content of the array did not change from `K` to `L`, we now that the equivalence still holds at `L`:
+
+```cpp
+
 
 ## Example of verified client code
 
