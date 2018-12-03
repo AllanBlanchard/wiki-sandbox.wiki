@@ -142,10 +142,19 @@ Finally, we detail a step of verification. In the previous code, you can note th
 
 This assertion is introduced to guide the automatic proof. Indeed, before this assertion, we have an instruction that assigns the memory, so it is common in this case that some properties cannot be directly verified any more. Here, the properties that we have learned after the call to the function `array_pop` (from its post-condition) could be invalidated by the write to the memory. This is for example the case of the equivalence between the array and the list starting from the second element (since we have removed the first one from the array).
 
-Verifying that it is still the case would require to reason by induction, which is hard for automatic provers. Here, we state a lemma that show that provided that we know the equivalence at a program point `K`, and that the content of the array did not change from `K` to `L`, we now that the equivalence still holds at `L`:
+Verifying that it is still the case would require to reason by induction, which is hard for automatic provers. Here, we state a lemma that show that provided that we know the equivalence at a program point `L1`, and that the content of the array did not change from `L1` to `L2`, we now that the equivalence still holds at `L2`:
 
 ```cpp
+/*@
+  lemma stay_linked{L1, L2}:
+    \forall struct list *root, **array, *bound, integer i, n ;
+      linked_n{L1} (root, array, i, n, bound) ==>
+      unchanged{L1, L2}(array, i, i+n) ==>
+        linked_n{L2} (root, array, i, n, bound);
+*/
+```
 
+This lemma is proved using the [Coq Proof Assistant](https://coq.inria.fr/), and can then be used by the automatic solvers provided that we gave them enough information. For example, in `list_pop`, they learn the equivalence from the post-condition of `array_pop`, we add the knowledge of `unchanged` and they can deduce the equivalence at the end of the `if` block.
 
 ## Example of verified client code
 
