@@ -14,9 +14,20 @@ The linked list module of Contiki is one of the most used modules in the core of
 
 Proving the correctness of linked data structures using automated tools is still a hard task, mainly due to the fact that the source code only shows a partial view of the complete data structure. For example, for a list, most of the time, the only thing we know about it is that some pointer refers to an element of the list, and we cannot directly deduce that some elements precede or follow it. In such a case, showing that "all the other elements" of the list are spatially separated of this element (which is necessary to show that each element is unique in the list, for example) becomes quite complex, as "all the other elements" is hard to define.
 
+# How to check the proofs
+
+TODO
+
 # Formalization using ghost arrays
 
-Disclaimer: some aspects of the verification have been simplified. The actual verification is available through this link: ADD.
+> Note 1: in the remaining of the Wiki, we present the idea of the verification. However, it requires some basic 
+> knowledge about ACSL, the specification language used in Frama-C. We refer to 
+> - [ACSL tutorial](https://frama-c.com/download/acsl-tutorial.pdf) to learn the basics,
+> - [ACSL documentation](https://frama-c.com/download/frama-c-acsl-implementation.pdf) for the details of the language
+> - [WP tutorial](https://allan-blanchard.fr/publis/frama-c-wp-tutorial-en.pdf) for a tutorial about the WP plugin  (a new version is being prepared)
+>
+> Note 2: some aspects of the verification have been simplified. We refer to the article and the source code to see
+> the actual one.
 
 As reasoning about arrays is something which is most of the time easy with Frama-C, a first idea is to record the shape of the list in an array. Basically, to ensure that when we want to refer to the nth element of the list, we just have to look in the array at the index n-1. Of course, that also implies that when the program modifies the list, we have to accordingly modify the array that models it.
 
@@ -322,6 +333,78 @@ In substance, we build recursive logic functions that are (proved) equivalent to
 The details can be found in the corresponding paper. The proof of concept can be reproduced with the source code available in this archive.
 
 # Formalization using ACSL logic lists
+
+The verification we performed with ghost arrays allowed us to verify the module. However, one can prefer a more
+abstract specification. This is the purpose of logic lists in ACSL, that provides basically the same features as
+list data-types in functional languages. The ACSL list type is of the form `\list < type >` , it is parameterized 
+by `type` , the type of a list element. It has two usual constructors: `\Nil` (also written `[| |]` ), the empty list,
+and `\Cons(type, \list < type > )` , that builds a new list `\Cons(e, l)` from a given list `l` and an element `e` 
+added at the beginning. Instead of `\Cons(item,\Nil)` , a singleton list can be written `[|item|]` . It also provides 
+some other features, for example concatenation (denoted by `l1 ^ l2` ), length, nth element, etc. In our case, we
+use logic lists of type `\list < struct list* >` , that will contain the addresses of elements of the linked list.
+
+So basically, for the examples we presented in the previous section, the representation would be:
+
+```
+   Logic view: [| &l1 , &l2 , &l3, &l4 |] ^ (logic view starting at l4->next)
+
+root -----> l1 -----> l2 -----> l3 -----> l4 -----> ...
+```
+
+If we remove l2 from the list, the array `cArr` must be updated as follows:
+
+```
+   Logic view: [| &l1 , &l3, &l4 |] ^ (logic view starting at l4->next)
+
+root -----> l1 -----> l3 -----> l4 -----> ...
+```
+
+Of course, this view can be built through a logic function. In this case study, we rely on two different axiomatic
+definitions to relate the C list and the logic list.
+
+```
+/*@ // Helpers:
+  predicate in_list{L}(struct list* e, \list<struct list*> l) =
+    \exists integer n; 0 <= n < \length(l) && \nth(l, n) == e;
+
+  predicate separated_from_list{L}(struct list* e, \list<struct list*> l) =
+    \forall integer n; 0 <= n < \length(l) ==> \separated(\nth(l, n), e);
+*/
+
+/*@
+  inductive linked_ll{L}(struct list *bl, struct list *el, \list<struct list*> ll) {
+  case linked_ll_nil{L}:
+    \forall struct list *el; linked_ll{L}(el, el, \Nil);
+  case linked_ll_cons{L}:
+    \forall struct list *bl, *el, \list<struct list*> tail;
+      \separated(bl, el) ==> \valid(bl) ==>
+      linked_ll{L}(bl->next, el, tail) ==> separated_from_list(bl, tail) ==>
+        linked_ll{L}(bl, el, \Cons(bl, tail));
+  }
+
+  axiomatic to_logic_list {
+    logic \list<struct list*> to_ll{L}(struct list* bl, struct list* el) 
+      reads { e->next | struct list* e; \valid(e) && in_list(e, to_ll(bl, el)) };
+    
+    axiom to_ll_nil{L}: 
+      \forall struct list *el; to_ll{L}(el, el) == \Nil;
+      
+    axiom to_ll_cons{L}: 
+      \forall struct list *bl, *el; \let tail = to_ll{L}(bl->next, el);
+      \separated(bl, el) ==> \valid(bl) ==> 
+      separated_from_list(bl, tail) ==>
+        to_ll{L}(bl, el) == (\Cons(bl, tail));
+  }
+*/
+```
+
+This version basically states the same kind of relation that what we stated in the ghost array version. Except that 
+this time, the inductive predicate is there to state that a relation exists between the C list and the logic list, 
+while the axiomatic block provides (and defines) a function that can builds the logic list that represents a given C 
+linked list. We first define two predicates: `in_list` that expresses that some element is in a logic list, 
+`separated_from_list` that states that an element is separated (in memory) from all the element of a logic list.
+
+
 
 ## Example of specification
 
