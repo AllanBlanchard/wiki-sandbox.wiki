@@ -16,7 +16,20 @@ Proving the correctness of linked data structures using automated tools is still
 
 # How to check the proofs
 
-TODO
+We provide two archives, available through these links:
+
+- [Ghost arrays](http://allan-blanchard.fr/code/contiki-list-verified-arrays.zip)
+- [ACSL lists](http://allan-blanchard.fr/code/contiki-list-verified-acsl-list.zip)
+
+It requires the following tools:
+
+- Frama-C v.18 Argon
+- Why3 0.88.3
+- Alt-Ergo 2.20
+- CVC4 1.6
+- Coq 8.7.2
+
+Note that the verification can take a lot of time, and that it can be necessary to put a higher timeout for automatic solvers depending on how fast is your hardware. The instructions to run the proofs are provided in the README file in each archive.
 
 # Formalization using ghost arrays
 
@@ -228,6 +241,8 @@ Note that here, we use the function `array_find` that finds the position of an e
 
 In this work, the `list_insert` function has not been verified, however it allowed to identify a bug (as we detail later). In total, for about 176 lines of C code in the module (excluding macros), we wrote 46 lines for ghost functions, and about 1400 lines of annotations, including about 500 lines for contracts and 240 lines for logic definitions and lemmas. For this annotated version of the module, the verification using Frama-C/WP generates
 798 goals.  This number includes 108 goals for the verification of absence of runtime errors that are often responsible for security vulnerabilities and have also been carefully checked by Frama-C/WP. It also includes 24 auxiliary lemmas (that is, in total only about 3.3\% of properties). The 24 lemmas are proved using Coq v.8.6.1. Out of the 774 remaining goals, almost all are automatically discharged by SMT solvers, except for 4 goals that are proved interactively. In this work, we used Frama-C v.16 Sulfur and the solvers Alt-Ergo v.1.30 (with direct translation from WP and via Why3), as well as Z3 v.4.5 and CVC3 v.2.4.1 (via Why3).
+
+Note that we also adapted these proofs to Frama-C v.18 Argon, in this new version, we only need Coq 8.7.2, Alt-Ergo v.2.20, and CVC4 1.6.
 
 ### Bug in `list_insert`
 
@@ -477,6 +492,8 @@ We can notice that the value of the list after the function is more conveniently
 In this work, all functions have been verified. We also found an optimization to the fix that has been proposed for `list_insert` (as we detail later). In total, for about 176 lines of C code in the module (excluding macros), we wrote about 1700 lines of annotations (1000 without `list_insert`), including about 510 lines for contracts (290 without `list_insert`) and 270 lines for logic definitions and lemmas (250 without `list_insert`). The `list_insert` function was the function that was the most difficult to verify. For this annotated version of the module, the verification using Frama-C/WP generates 757 goals.  This number includes 68 goals for the verification of absence of runtime errors that are often responsible for security vulnerabilities and have also been carefully checked by Frama-C/WP. It also includes 33 auxiliary lemmas (that is, in total only about 4.4\% of properties). The 33 lemmas are proved using Coq v.8.7.2. All other goals are verified automatically except for two goals in the `list_insert` function that we verified with Coq. In this work, we used Frama-C v.18 Argon and the solvers Alt-Ergo v.2.20 and CVC4 v.1.6 (via Why3).
 Note that we also adapted the proof of using the array formalization for these versions of the tools.
 
+We noticed that this formalization allows a better proof automation in the sense that we need less guiding annotations and each property is proved faster than with the array formalization. Mostly because the context of the proof is smaller, since we need less separation properties.
+
 ### Optimization in `list_insert`
 
 Specifying the function `list_insert`, we noticed that one particular case that should have been painless to verify was in fact quite hard: the case when we insert an element at the same position it previously was. An indeed, in this case we remove the element and insert it again at the same place (which is not really efficient), that means that we have two mutations at the same memory location which makes the verification harder.
@@ -496,3 +513,7 @@ void list_insert(list_t pLst, struct list *prev, struct list *new){
   }
 }
 ```
+
+# Let us sum up
+
+We entirely verified the linked-lsit module of Contiki and proved its correctness. We experimented two different methods. While the array formalization seems to be a bit more natural for non-experts, we experimented that it was also the one that was the harder to handle by SMT solvers.
