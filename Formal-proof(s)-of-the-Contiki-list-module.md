@@ -1,8 +1,10 @@
 This page sums up the verification effort applied to the list module of Contiki-NG using the [Frama-C](https://frama-c.com/) platform. A detailed version of what is explained in this page can be found in these three conference papers:
 
-- NFM 2018: Blanchard, Kosmatov, Loulergue. "Ghosts for Lists: A Critical Module of Contiki Verified in Frama-C"
-- TAP 2018: Loulergue, Blanchard, Kosmatov. "Ghosts for Lists: from Axiomatic to Executable Specifications"
-- SAC 2019: Blanchard, Kosmatov, Loulergue. "Logic against Ghosts: Comparison of Two Proof Approaches for a List Module"
+- NFM 2018: Blanchard, Kosmatov, Loulergue. "[Ghosts for Lists: A Critical Module of Contiki Verified in Frama-C](https://allan-blanchard.fr/publis/bkl_nfm_2018.pdf)"
+- TAP 2018: Loulergue, Blanchard, Kosmatov. "[Ghosts for Lists: from Axiomatic to Executable Specifications](https://hal.inria.fr/hal-01811922/document)"
+- SAC 2019: Blanchard, Kosmatov, Loulergue. "[Logic against Ghosts: Comparison of Two Proof Approaches for a List Module](https://allan-blanchard.fr/publis/bkl_sac_2019.pdf)"
+
+(All these PDFs are final authors versions)
 
 # The VESSEDIA project
 
