@@ -27,9 +27,17 @@ It requires the following tools:
 
 - Frama-C v.18 Argon
 - Why3 0.88.3
-- Alt-Ergo 2.20
-- CVC4 1.6
+- Alt-Ergo 2.2.0
 - Coq 8.7.2
+- CVC4 1.6
+
+We suggest to install Frama-C, Why3, Alt-Ergo and Coq through [OPAM](https://opam.ocaml.org/). Command:
+
+```
+opam install frama-c why3.0.88.3 alt-ergo.2.2.0 coq.8.7.2
+```
+
+CVC4 is available on [the website of the tool](http://cvc4.cs.stanford.edu/web/).
 
 Note that the verification can take a lot of time, and that it can be necessary to put a higher timeout for automatic solvers depending on how fast is your hardware. The instructions to run the proofs are provided in the README file in each archive.
 
