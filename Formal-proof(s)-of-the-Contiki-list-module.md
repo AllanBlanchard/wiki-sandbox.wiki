@@ -91,7 +91,7 @@ This predicate states that a list segment of length `n` starting from `root` and
 
 ## Example of specification
 
-The equivalence `linked_n` is the most important property we have to maintain during the verification. Now, we present an example of specification for the `list_pop` function, instrumented with the required ghost code.
+The equivalence `linked_n` is the most important property we have to maintain during the verification. Now, we present an example of specification for the `list_pop` function, instrumented with the required ghost code. Note that this specification is slightly simplified compared to the real one.
 
 ```cpp
 /*@
@@ -107,7 +107,6 @@ The equivalence `linked_n` is the most important property we have to maintain du
 
   behavior empty :
     assumes n == 0;
-
     ensures linked_n (*list, array, 0, 0, NULL);
     assigns \nothing;
 
@@ -120,7 +119,6 @@ The equivalence `linked_n` is the most important property we have to maintain du
     ensures Separation:
       \forall integer y, z ; 0 <= y < n - 1 && 0 <= z < n - 1 && y != z ==> 
           \separated(* (array+y), *(array+z));
-
     ensures NoMoreHere:
       \forall integer x ; 0 <= x < n-1 ==> \separated(array[x], \result);
 
@@ -145,7 +143,7 @@ Let us give some details about the specification.
 
 The different `requires` clauses lists the preconditions of the function. The list handler must be a valid memory location. Then, we require the array to be valid for a given maximum size. Here, we set the `MAX_SIZE` value to `INT_MAX`, which is not a problem since the array does not really exists in the program, it is only there for verification (however, we will give more details about this in the section about "Executable specification"). Then, we find our equivalence predicate that must be true before calling the function. Finally, we state that each cell of the list must be separated from all the others.
 
-Then we can find the ensures clause. One of them is always applicable, the `\result` of the function must be the value previously pointed by the list handler (so, either `NULL` or the first element of the list). Then we differentiate two cases: the list is empty, or not. If the list is empty, we just maintain the equivalence and assure that we do not modify the memory (`assigns \nothing`), all other properties trivially follow. If the list is not empty, we first state that the list handler now points to the old second element of the list, that all the element of the array have been shifted to the left (in order to maintain the equivalence), that the equivalence now holds for a size on `n-1` (we have removed an element), that the elements of the list are still separated from each other, and that the element that was in the beginning is not the list any more. Note that the function now assigns the list handler and the memory cells of the array.
+Then we can find the ensures clause. One of them is always applicable, the `\result` of the function must be the value previously pointed by the list handler (so, either `NULL` or the first element of the list). Then, we differentiate two cases: the list is empty, or not. If the list is empty, we just maintain the equivalence and assure that we do not modify the memory (`assigns \nothing`), all other properties trivially follow. If the list is not empty, we first state that the list handler now points to the old second element of the list, that all the element of the array have been shifted to the left (in order to maintain the equivalence), that the equivalence now holds for a size on `n-1` (we have removed an element), that the elements of the list are still separated from each other, and that the element that was in the beginning is not the list any more. Note that the function now assigns the list handler and the memory cells of the array.
 
 This assignment in the array is done through the ghost function call to `array_pop` that ensures that all the elements of the array are shifted to the beginning. This function of course also has its own specification.
 
@@ -157,7 +155,7 @@ Finally, we detail a step of verification. In the previous code, you can note th
 
 This assertion is introduced to guide the automatic proof. Indeed, before this assertion, we have an instruction that assigns the memory, so it is common in this case that some properties cannot be directly verified any more. Here, the properties that we have learned after the call to the function `array_pop` (from its post-condition) could be invalidated by the write to the memory. This is for example the case of the equivalence between the array and the list starting from the second element (since we have removed the first one from the array).
 
-Verifying that it is still the case would require to reason by induction, which is hard for automatic provers. Here, we state a lemma that show that provided that we know the equivalence at a program point `L1`, and that the content of the array did not change from `L1` to `L2`, we now that the equivalence still holds at `L2`:
+Verifying that it is still the case would require to reason by induction, which is hard for automatic provers. Here, we define a lemma that states that provided that we know the equivalence at a program point `L1`, and that the content of the array did not change from `L1` to `L2`, we now that the equivalence still holds at `L2`:
 
 ```cpp
 /*@
@@ -196,7 +194,7 @@ We also verified some client functions to evaluate the usability of the specific
   ensures array[1] == l3;
 */
 void push_add_add_remove(list_t list, struct list *l1, struct list* l2, struct list *l3)
-                         /*@ ghost(struct list** array) */
+               /*@ ghost(struct list** array) */
 {
   list_init(list) /*@ ghost(array) */;
 
@@ -286,19 +284,6 @@ list_add( list_t list, void *item)
 
 A first analysis of the generated assembly code indicates that for the `list_remove` function, the code is longer for x86 but shorter for ARM. The `list_add` function is longer and requires one more jump. We did not make performance benchmarks on these functions.
 
-### Reproduce the verification
-
-To reproduce the verification, you need to install:
-
-- Frama-C Sulfur
-- CVC3 2.4.1
-- Z3 4.5
-- Alt-Ergo 1.30
-- Why 0.88.3
-- Coq 8.6.1
-
-Then, simply follow the instruction of the README in the archive. Note that it can take quite a lot of time.
-
 ## Executable specification
 
 While it is possible to formally verify client code thanks to this specification, it can be hard to achieve for non-experts, or simply not necessary for a particular use-case. Therefore, it is interesting to have the possibility to verify that the API is used correctly at runtime.
@@ -330,8 +315,6 @@ Of course, E-ACSL supports more advanced constructions (see details [here](https
 
 In substance, we build recursive logic functions that are (proved) equivalent to the inductive and axiomatic definitions (which are not supported by E-ACSL) used in the formalization of the lists. While E-ACSL supports the generation of the C code of logic functions, it still does not support their call (that will appear in the future). The proof of concept we made requires the user to manually add these calls in the instrumented source code.
 
-The details can be found in the corresponding paper. The proof of concept can be reproduced with the source code available in this archive.
-
 # Formalization using ACSL logic lists
 
 The verification we performed with ghost arrays allowed us to verify the module. However, one can prefer a more
@@ -351,7 +334,7 @@ So basically, for the examples we presented in the previous section, the represe
 root -----> l1 -----> l2 -----> l3 -----> l4 -----> ...
 ```
 
-If we remove l2 from the list, the array `cArr` must be updated as follows:
+If we remove l2 from the list, the new list is:
 
 ```
    Logic view: [| &l1 , &l3, &l4 |] ^ (logic view starting at l4->next)
@@ -390,8 +373,9 @@ definitions to relate the C list and the logic list.
       \forall struct list *el; to_ll{L}(el, el) == \Nil;
       
     axiom to_ll_cons{L}: 
-      \forall struct list *bl, *el; \let tail = to_ll{L}(bl->next, el);
+      \forall struct list *bl, *el; 
       \separated(bl, el) ==> \valid(bl) ==> 
+      \let tail = to_ll{L}(bl->next, el);
       separated_from_list(bl, tail) ==>
         to_ll{L}(bl, el) == (\Cons(bl, tail));
   }
@@ -400,14 +384,115 @@ definitions to relate the C list and the logic list.
 
 This version basically states the same kind of relation that what we stated in the ghost array version. Except that 
 this time, the inductive predicate is there to state that a relation exists between the C list and the logic list, 
-while the axiomatic block provides (and defines) a function that can builds the logic list that represents a given C 
+while the axiomatic block provides (and defines) a function that builds the logic list that represents a given C 
 linked list. We first define two predicates: `in_list` that expresses that some element is in a logic list, 
 `separated_from_list` that states that an element is separated (in memory) from all the element of a logic list.
 
+Let us describe the logic function `to_ll` (`to_logic_list`), the inductive predicate `linked_ll` is essentially defined in a similar way. The function recieve two parameters: the beginning and the (excluded) end of a list segment. We define that the value returned by this function depends on the values of the `next` field of the `\valid` elements of the list segment through the `reads` clause. This is used by WP to determine when the computed value of a list must be invalidated. The expression that follows `reads` must be read: "the set of elements `e->next` such that the element `e` is valid and is in the list". Then, we have two axioms. Either the list is empty (the first element and the last element of the list are the same), and the list is empty. Or, they are separated in memory, and the first element is
+`\valid`, and in this case, we build the tail of the list (by recursively calling `to_ll` on the element that follows
+`bl`, we check that `bl` is not in this list (else, that would mean that the list is circular which is not allowed), and if it the case, we conclude that the segment is obtained by adding `bl` before `tail`.
 
+Again, to ease the verification, we define some lemmas that are verified with the Coq proof assistant. It ensures that SMT solvers do not have to reason by induction. We will not detail it, it can be found in the corresponding conference paper.
 
 ## Example of specification
 
+Let us illustrate again with the simplified contract of `list_pop`:
+
+```c
+/*@ 
+  requires ValidHandler: \valid(list);
+  requires Linked:       linked_ll(*list, NULL, to_logic_list(*list, NULL));
+  
+  ensures Linked:        linked_ll(*list, NULL, to_logic_list(*list, NULL));
+  ensures RemovedHead:   ptr_separated_from_list(\old(*list), to_logic_list(*list, NULL));
+  
+  ensures \result == \old(*list) ;
+  
+  behavior empty:
+    assumes *list  == NULL ;
+    ensures \result == NULL ;
+    assigns \nothing ;
+    
+  behavior not_empty:
+    assumes *list != NULL ;
+    ensures *list == \old((*list)->next) ;
+    ensures to_logic_list{Pre}(\at(*list, Pre), NULL) == ([| \at(*list, Pre) |] ^ to_logic_list(*list, NULL));
+    assigns *list ;
+            
+  complete behaviors;
+  disjoint behaviors;
+*/
+void* list_pop(list_t list)
+{
+  struct list * l = *list ;
+  if(*list != NULL){
+    //@ ghost struct list* next = (*list)->next ;    
+    *list = (*list)->next ;
+    //@ assert unchanged{Pre, Here}(to_logic_list{Pre}(next, NULL));
+  }
+  return l ;
+}
+```
+
+We will not detail everything again, let us just point out the main differences with the array specification. First, the invariant that states that the list must remain linked to its representation is simpler since we build the new list thanks to the logic function. Moreover, it does not requires us to consider the size of the list. We do not have
+to state the separation again since it is already specified in the logic definitions as they are necessary to ensure
+that they are well defined. Finally, let us consider the behavior that ensures we have removed the head. It is more
+conveniently expressed: the old list is equal to the head of the old list, followed by the new list.
+
+An important aspect that we have hidden for the sake of simplicity in the presentation of both the formalization is the fact that the version with array requires us to express a lot of separation properties. Most of them are not needed with the logic version.
+
 ## Example of verified client code
 
+Let us again illustrate a specified user code:
+
+```cpp
+/*@
+  requires \valid(list);
+  requires \separated(l1, l2, l3, list);
+  requires \valid(l1) && \valid(l2) && \valid(l3) ;
+
+  ensures to_logic_list(*list, NULL) == [| l1 , l3 |] ;
+  ensures linked_ll(*list, NULL, to_logic_list(*list, NULL)) ;
+  
+  assigns *list, l1->next, l2->next, l3->next ;
+*/
+void push_add_remove_add(list_t list, struct list *l1, struct list* l2, struct list *l3)
+{
+  list_init(list);
+  list_push(list, l1);
+  list_add(list, l2);
+  //@  assert to_logic_list(*list, NULL) == [| l1, l2 |] ;
+  list_remove(list, l2);
+  //@  assert to_logic_list(*list, NULL) == [| l1 |] ;
+  list_add(list, l3);
+}
+```
+
+We can notice that the value of the list after the function is more conveniently expressed. However, we also noticed that for some particular examples, depending on the order in which we call the function, the verification can be harder. It could be interesting to understand exactly why.
+
 ## Results of the verification
+
+### Proofs
+
+In this work, all functions have been verified. We also found an optimization to the fix that has been proposed for `list_insert` (as we detail later). In total, for about 176 lines of C code in the module (excluding macros), we wrote about 1700 lines of annotations (1000 without `list_insert), including about 510 lines for contracts (290 without `list_insert`) and 270 lines for logic definitions and lemmas (250 without `list_insert`). The `list_insert` function was the function that was the most difficult to verify. For this annotated version of the module, the verification using Frama-C/WP generates 757 goals.  This number includes 68 goals for the verification of absence of runtime errors that are often responsible for security vulnerabilities and have also been carefully checked by Frama-C/WP. It also includes 33 auxiliary lemmas (that is, in total only about 4.4\% of properties). The 33 lemmas are proved using Coq v.8.7.2. All other goals are verified automatically except for two goals in the `list_insert` function that we verified with Coq. In this work, we used Frama-C v.18 Argon and the solvers Alt-Ergo v.2.20 and CVC4 v.1.6 (via Why3).
+Note that we also adapted the proof of using the array formalization for these versions of the tools.
+
+### Optimization in `list_insert`
+
+Specifying the function `list_insert`, we noticed that one particular case that should have been painless to verify was in fact quite hard: the case when we insert an element at the same position it previously was. An indeed, in this case we remove the element and insert it again at the same place (which is not really efficient), that means that we have two mutations at the same memory location which makes the verification harder.
+
+We modified and proved the `list_insert` function. The corresponding code is the following:
+
+```c
+void list_insert(list_t pLst, struct list *prev, struct list *new){
+  if(prev == NULL) {
+    list_push(pLst, new);
+  } else {
+    if(prev->next != new){
+      list_remove(pLst, new);
+      new->next = prev->next;
+      prev->next = new;
+    }
+  }
+}
+```
