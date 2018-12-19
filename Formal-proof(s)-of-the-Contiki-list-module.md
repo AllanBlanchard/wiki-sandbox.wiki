@@ -10,6 +10,8 @@ This page sums up the verification effort applied to the list module of Contiki-
 
 The expansion of devices connected to the Internet raises many security risks. One promising way to tackle this challenge is to use formal methods, which is one of the goals of the EU H2020 VESSEDIA project. While the project fund the enhancing of the existing formal methods tools, it also proposes to demonstrate their usability on real-world use-cases. One of them in the Contiki Operating system.
 
+Website: [https://vessedia.eu/](https://vessedia.eu/)
+
 # Brief description of the list module and the difficulties to prove such a module
 
 The linked list module of Contiki is one of the most used modules in the core of the OS, being called more than 250 times in 32 modules. The verification of this module is thus a key step for proving many other modules of the OS. Its API is quite rich and relies on type erasure and macros in order to enable some kind of polymorphism. The list cannot be cyclic, thus it maintains item uniqueness. Then, since the list module does not allocate the new cells itself, each operation that adds an element to the list must first ensure that it is not in the list, by removing it. That makes algorithms slightly more complex than "classic" list implementations.
