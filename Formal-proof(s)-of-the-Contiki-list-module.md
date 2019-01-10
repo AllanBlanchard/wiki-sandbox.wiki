@@ -58,6 +58,15 @@ As reasoning about arrays is something which is most of the time easy with Frama
 
 For example, `cArr` is the companion array of the list that start at root:
 
+```c
+struct list* root ;
+list_t l = &root ;
+
+struct list* cArr [ SIZE ] ;
+```
+
+(Of course, the content of the array needs to be the right one, and we will explain later how it is ensured).
+
 ```
           +--------+--------+--------+--------+----- - - -
     cArr  |  &l1   |  &l2   |  &l3   |  &l4   |
@@ -76,14 +85,14 @@ If we remove l2 from the list, the array `cArr` must be updated as follows:
 root -----> l1 -----> l3 -----> l4 -----> ...
 ```
 
-Note that, while we want to add `cArr` in the code, we only want to add it for verification (and we do not want the compiler to see this code). In Frama-C, it is done through a feature of ACSL (which is the specification language brought by Frama-C): ghost code. Ghost code is added in annotations, which guarantess that the compiler cannot see it:
+Note that, while we want to add `cArr` in the code, we only want to add it for verification (and we do not want the compiler to see this code). In Frama-C, it is done through a feature of ACSL (which is the specification language brought by Frama-C): ghost code. Ghost code is added in annotations, which guarantees that the compiler cannot see it:
 
 ```c
 int i ; //the compiler sees this variable
 //@ ghost int g ; //but not this one
 ```
 
-While ghost function parameters are currently not supported by Frama-C, they will be in the future. So basically, for each function of the list module, we add some ghost parameters that will allow us to model the list:
+While ghost function parameters are currently not supported by Frama-C, they will be in the future. In this wiki, we use the right syntax, in the study we just added parameters to the function without specifying them as ghosts. Basically, for each function of the list module, we add some ghost parameters that will allow us to model the list:
 
 ```cpp
 void* list_pop(list_t list) /*@ ghost (struct list** array, int n) */ ;
@@ -170,7 +179,7 @@ The different `requires` clauses lists the preconditions of the function. The li
 
 Then we can find the ensures clause. One of them is always applicable, the `\result` of the function must be the value previously pointed by the list handler (so, either `NULL` or the first element of the list). Then, we differentiate two cases: the list is empty, or not. If the list is empty, we just maintain the equivalence and assure that we do not modify the memory (`assigns \nothing`), all other properties trivially follow. If the list is not empty, we first state that the list handler now points to the old second element of the list, that all the element of the array have been shifted to the left (in order to maintain the equivalence), that the equivalence now holds for a size on `n-1` (we have removed an element), that the elements of the list are still separated from each other, and that the element that was in the beginning is not the list any more. Note that the function now assigns the list handler and the memory cells of the array.
 
-This assignment in the array is done through the ghost function call to `array_pop` that ensures that all the elements of the array are shifted to the beginning. This function of course also has its own specification.
+This assignment in the array is done through the ghost function call to `array_pop` that ensures that all the elements of the array are shifted to the beginning. This function of course also has its own specification. That is how the array is kept up to date with respect to the list. Each function that updates the list also contains some ghost code that ensures that the companion array always corresponds to its list.
 
 Finally, we detail a step of verification. In the previous code, you can note the presence of an assertion:
 
@@ -528,4 +537,4 @@ void list_insert(list_t pLst, struct list *prev, struct list *new){
 
 # Let us sum up
 
-We entirely verified the linked-lsit module of Contiki and proved its correctness. We experimented two different methods. While the array formalization seems to be a bit more natural for non-experts, we experimented that it was also the one that was the harder to handle by SMT solvers.
+We entirely verified the linked-list module of Contiki and proved its correctness. We experimented two different methods. While the array formalization seems to be a bit more natural for non-experts, we experimented that it was also the one that was the harder to handle by SMT solvers, reducing proof automation and making the time needed to get feedback from the verification tool longer. The logic list version reduces this time and leads to better results with SMT solvers, however it also requires more interactive proofs and ACSL lemmas.
