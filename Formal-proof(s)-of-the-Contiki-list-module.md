@@ -41,7 +41,13 @@ opam install frama-c why3.0.88.3 alt-ergo.2.2.0 coq.8.7.2
 
 CVC4 is available on [the website of the tool](http://cvc4.cs.stanford.edu/web/).
 
-Note that the verification can take a lot of time, and that it can be necessary to put a higher timeout for automatic solvers depending on how fast is your hardware. The instructions to run the proofs are provided in the README file in each archive.
+The instructions to run the proofs are provided in the README file in each archive. Note that the verification can take a lot of time, and that it can be necessary to put a higher timeout for automatic solvers depending on how fast is your hardware. This variable can be configured in the `verification_script.sh` by modifying `TIMEOUT` (value expressed in seconds).
+
+It is also possible to directly explore the source code and run the proof from the GUI with the command:
+
+```
+frama-c-gui list.c
+```
 
 # Formalization using ghost arrays
 
