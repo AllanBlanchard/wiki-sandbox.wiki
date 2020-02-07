@@ -21,7 +21,7 @@ Proving the correctness of linked data structures using automated tools is still
 
 # How to check the proofs
 
-We provide two archives, available through these links:
+We provide three archives, available through these links:
 
 - [Ghost arrays](https://allan-blanchard.fr/code/contiki-list-verified-arrays.zip)
 - [ACSL lists](https://allan-blanchard.fr/code/contiki-list-verified-acsl-list.zip)
