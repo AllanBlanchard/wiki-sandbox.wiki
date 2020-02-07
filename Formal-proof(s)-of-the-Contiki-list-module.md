@@ -51,6 +51,7 @@ frama-c-gui list.c
 > knowledge about ACSL, the specification language used in Frama-C. We refer to 
 > - [ACSL tutorial](https://frama-c.com/download/acsl-tutorial.pdf) to learn the basics,
 > - [ACSL documentation](https://frama-c.com/download/frama-c-acsl-implementation.pdf) for the details of the language
+>
 > If you are interested in getting a deeper knowledge of how to use Frama-C and its WP plugin, we refer to:
 > - [WP tutorial](https://allan-blanchard.fr/publis/frama-c-wp-tutorial-en.pdf)
 >
