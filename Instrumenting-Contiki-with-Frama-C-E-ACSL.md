@@ -13,7 +13,8 @@ necessary for runtime assertion checking. This last file is compiled using GCC.
 
 Note that we only target the native platform (that is: running the Contiki
 instance on top of Linux). Thus, we expect to verify the platform independent
-code of Contiki.
+code of Contiki. Note also that this is still experimental so some complex
+construct are currently not perfectly handled.
 
 -------------------------------------------
 The three different examples are available in the directory:
