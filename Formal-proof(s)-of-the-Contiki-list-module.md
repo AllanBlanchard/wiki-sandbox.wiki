@@ -3,6 +3,7 @@ This page sums up the verification effort applied to the list module of Contiki-
 - NFM 2018: Blanchard, Kosmatov, Loulergue. "[Ghosts for Lists: A Critical Module of Contiki Verified in Frama-C](https://allan-blanchard.fr/publis/bkl_nfm_2018.pdf)"
 - TAP 2018: Loulergue, Blanchard, Kosmatov. "[Ghosts for Lists: from Axiomatic to Executable Specifications](https://hal.inria.fr/hal-01811922/document)"
 - SAC 2019: Blanchard, Kosmatov, Loulergue. "[Logic against Ghosts: Comparison of Two Proof Approaches for a List Module](https://allan-blanchard.fr/publis/bkl_sac_2019.pdf)"
+- NFM 2019: Blanchard, Loulergue, Kosmatov. "[Towards Full Proof Automation in Frama-C using Auto-Active Verification](https://allan-blanchard.fr/publis/blk_nfm_2019.pdf)"
 
 (All these PDFs are final authors versions)
 
@@ -22,21 +23,16 @@ Proving the correctness of linked data structures using automated tools is still
 
 We provide two archives, available through these links:
 
-- [Ghost arrays](http://allan-blanchard.fr/code/contiki-list-verified-arrays.zip)
-- [ACSL lists](http://allan-blanchard.fr/code/contiki-list-verified-acsl-list.zip)
+- [Ghost arrays](https://allan-blanchard.fr/code/contiki-list-verified-arrays.zip)
+- [ACSL lists](https://allan-blanchard.fr/code/contiki-list-verified-acsl-list.zip)
+- [ACSL lists + AutoActive](https://allan-blanchard.fr/code/auto-active-nfm-2019.zip)
 
-It requires the following tools:
-
-- Frama-C v.18 Argon
-- Why3 0.88.3
-- Alt-Ergo 2.2.0
-- Coq 8.7.2
-- CVC4 1.6
+The versions of the tools on which each verification has been done is indicated in the README of each archive. Most of this should work on newer versions, but some adjustments might be needed to get a complete proof.
 
 We suggest to install Frama-C, Why3, Alt-Ergo and Coq through [OPAM](https://opam.ocaml.org/). Command:
 
 ```
-opam install frama-c why3.0.88.3 alt-ergo.2.2.0 coq.8.7.2
+opam install frama-c why3 alt-ergo coq
 ```
 
 CVC4 is available on [the website of the tool](http://cvc4.cs.stanford.edu/web/).
@@ -55,10 +51,11 @@ frama-c-gui list.c
 > knowledge about ACSL, the specification language used in Frama-C. We refer to 
 > - [ACSL tutorial](https://frama-c.com/download/acsl-tutorial.pdf) to learn the basics,
 > - [ACSL documentation](https://frama-c.com/download/frama-c-acsl-implementation.pdf) for the details of the language
-> - [WP tutorial](https://allan-blanchard.fr/publis/frama-c-wp-tutorial-en.pdf) for a tutorial about the WP plugin  (a new version is being prepared)
+> If you are interested in getting a deeper knowledge of how to use Frama-C and its WP plugin, we refer to:
+> - [WP tutorial](https://allan-blanchard.fr/publis/frama-c-wp-tutorial-en.pdf)
 >
-> Note 2: some aspects of the verification have been simplified. We refer to the article and the source code to see
-> the actual one.
+> Note 2: some aspects of the verification have been simplified. We refer to the article and the source code
+> to see the actual one.
 
 As reasoning about arrays is something which is most of the time easy with Frama-C, a first idea is to record the shape of the list in an array. Basically, to ensure that when we want to refer to the nth element of the list, we just have to look in the array at the index n-1. Of course, that also implies that when the program modifies the list, we have to accordingly modify the array that models it.
 
@@ -541,6 +538,35 @@ void list_insert(list_t pLst, struct list *prev, struct list *new){
 }
 ```
 
+# With a more systematic use of auto-active verification
+
+As interactive proof is a time consuming task, we want to get rid of it. A way to do that is to use what
+is called “auto-active proof”. In fact, auto-active proof is already the method that is classically used
+to prove programs with Frama-C and WP, as it consists in providing additional annotations (and note
+only function contracts) to guide the verifier. However, most of the time, only assertions and loop
+invariant are used in the case of Frama-C and WP. But, one can go further with auto-active proof by
+using more ghost code in order to provide for example induction schemes to prove inductive
+properties. A classic example used in other tools is to create what we call “lemma functions” that are
+basically ghost functions that act as lemmas that we can call at the right place to ease the proof
+process.
+
+By using this method, we were able to perform the entire proof performed with the ghost arrays
+without writing any Coq proof, thus maximizing the automation of the proof process. We also
+succeeded in doing it for the Contiki MEMB module, previously verified in: 
+[Frédéric Mangano, Simon Duquennoy and Nikolai Kosmatov. "A Memory Allocation Module of Contiki Formally Verified with Frama-C. A Case Study."](https://nikolai-kosmatov.eu/publications/mangano_dk_crisis_2016.pdf).
+
+In this new version of the verification, Frama-C/WP generates 1631 goals. Which is more than the
+double of the original verification. However, a hundred percent of these goals are discharged
+automatically, and the time needed to replay these proofs is shorter than the original verification
+as they are simpler for SMT solvers.
+
 # Let us sum up
 
-We entirely verified the linked-list module of Contiki and proved its correctness. We experimented two different methods. While the array formalization seems to be a bit more natural for non-experts, we experimented that it was also the one that was the harder to handle by SMT solvers, reducing proof automation and making the time needed to get feedback from the verification tool longer. The logic list version reduces this time and leads to better results with SMT solvers, however it also requires more interactive proofs and ACSL lemmas.
+We entirely verified the linked-list module of Contiki and proved its correctness. We experimented three
+different methods. The logic list version is currently the version that required the most reasonable proof
+effort, and the one that allowed to prove the `list_insert` function, mostly because it generates less proof
+obligations, and because these obligations are simpler (manipulating logic symbols that are easier to use
+by SMT solvers). However, it requires to be familiar with both Frama-C and the Coq proof assistant. On the
+opposite, while the original version of the proof with arrays was hard to achieve, the version with the
+most intensive use of auto-active verification allows to get a proof without any knowledge of Coq, with a
+high level of automation.
